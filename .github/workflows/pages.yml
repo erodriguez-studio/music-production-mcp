@@ -1,0 +1,38 @@
+name: pages
+# Builds the web page from the MCPs (node site/build.ts) and publishes it on
+# GitHub Pages. Only when asked: gh workflow run pages.yml (or "Run workflow"
+# in the Actions tab). It publishes what is on main.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Linux: macOS runners can queue for a long time. package.json is
+    # darwin-only for users; the page build needs nothing macOS, so --force.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --force
+      - run: node site/build.ts
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site/dist }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
